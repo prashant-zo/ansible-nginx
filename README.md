@@ -1,91 +1,198 @@
 # Ansible Nginx Automation
 
-This project demonstrates basic configuration management using Ansible
-by automating the installation and startup of Nginx on a remote server.
-Ansible is used as a configuration management tool to manage servers and
-automate repetitive tasks.
+> Automate Nginx installation and configuration on remote servers using Ansible. Simple, repeatable, and DevOps-ready.
 
-In this project, an Ansible control node connects to a target server
-using SSH with passwordless authentication and executes a playbook that
-installs and starts the Nginx service automatically.
+---
 
-The environment used for this project consists of two Linux servers (AWS
-EC2 instances). One server acts as the Ansible control node where
-Ansible is installed, and the other server acts as the target machine
-where Nginx will be installed and configured.
+## Table of Contents
 
-To begin, Ansible must be installed on the control node. On an Ubuntu
-machine this can be done using the package manager.
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Prerequisites](#prerequisites)
+- [Quick Start](#quick-start)
+- [Setup Guide](#setup-guide)
+  - [1. Install Ansible](#1-install-ansible)
+  - [2. Configure SSH Authentication](#2-configure-ssh-authentication)
+  - [3. Create Inventory](#3-create-inventory)
+  - [4. Create Playbook](#4-create-playbook)
+- [Usage](#usage)
+- [Verification](#verification)
+- [Project Structure](#project-structure)
+- [Tech Stack](#tech-stack)
 
-sudo apt update sudo apt install ansible -y ansible --version
+---
 
-After installing Ansible, passwordless SSH authentication must be
-configured so that the control node can access the target server without
-prompting for a password. First generate an SSH key on the control node.
+## Overview
 
-ssh-keygen
+This project demonstrates **configuration management** using Ansible by automating the installation and startup of Nginx on remote servers. It showcases how DevOps engineers can automate repetitive server configuration tasks across multiple machines efficiently.
 
-Then copy the public key.
+**What this playbook does:**
+- Connects to target servers via SSH (passwordless)
+- Installs Nginx using the system package manager
+- Ensures the Nginx service is running
 
-cat \~/.ssh/id_rsa.pub
+---
 
-Paste this public key inside the following file on the target server.
+## Architecture
 
-\~/.ssh/authorized_keys
+```
+┌─────────────────────┐         SSH          ┌─────────────────────┐
+│  Ansible Control    │ ──────────────────►  │  Target Server      │
+│  Node (Ubuntu)      │                      │  (AWS EC2)          │
+│                     │                      │                     │
+│  • Ansible installed│                      │  • Nginx installed  │
+│  • Playbooks run    │                      │  • Service started  │
+└─────────────────────┘                      └─────────────────────┘
+```
 
-You can verify the connection by running:
+---
 
-ssh ubuntu@`<target-private-ip>`{=html}
+## Prerequisites
 
-If the connection works without asking for a password, the setup is
-complete.
+| Requirement | Description |
+|-------------|-------------|
+| **Control Node** | Ubuntu Linux with Ansible |
+| **Target** | Linux server (e.g., AWS EC2) |
+| **SSH** | Passwordless SSH access from control → target |
 
-Next, create an Ansible inventory file that contains the IP address of
-the target server. The inventory file tells Ansible which machines it
-needs to manage.
+---
 
-Example inventory file:
+## Quick Start
 
-\[webservers\] 172.31.xx.xx
+```bash
+# 1. Install Ansible
+sudo apt update && sudo apt install ansible -y
 
-Once the inventory is ready, create an Ansible playbook that will
-install and start Nginx on the target server. Playbooks are written in
-YAML format and define the tasks Ansible should execute.
+# 2. Configure SSH (see Setup Guide below)
+ssh-keygen -t rsa -N "" -f ~/.ssh/id_rsa
 
-Example playbook file: nginx-playbook.yaml
-
-------------------------------------------------------------------------
-
-The playbook connects to the servers listed in the inventory file,
-installs the Nginx package using the system package manager, and ensures
-that the Nginx service is running.
-
-The playbook can be executed using the following command from the
-control node.
-
+# 3. Run the playbook
 ansible-playbook -i inventory nginx-playbook.yaml
+```
 
-After execution, Ansible will connect to the target server, install
-Nginx if it is not already installed, and start the service
-automatically.
+---
 
-You can verify that Nginx is running on the target machine using:
+## Setup Guide
 
+### 1. Install Ansible
+
+On the control node (Ubuntu):
+
+```bash
+sudo apt update
+sudo apt install ansible -y
+ansible --version
+```
+
+### 2. Configure SSH Authentication
+
+The control node must access the target server **without a password prompt**.
+
+**Step 1:** Generate an SSH key on the control node.
+
+```bash
+ssh-keygen
+```
+
+**Step 2:** Copy your public key.
+
+```bash
+cat ~/.ssh/id_rsa.pub
+```
+
+**Step 3:** Add the public key to the target server's `~/.ssh/authorized_keys` file.
+
+**Step 4:** Verify the connection.
+
+```bash
+ssh ubuntu@<target-private-ip>
+```
+
+If it connects without asking for a password, you're good to go.
+
+### 3. Create Inventory
+
+Create an `inventory` file with your target server IP(s):
+
+```ini
+[webservers]
+172.31.xx.xx
+```
+
+### 4. Create Playbook
+
+Create `nginx-playbook.yaml` with the tasks to install and start Nginx:
+
+```yaml
+---
+- name: Install and start Nginx
+  hosts: webservers
+  become: yes
+  tasks:
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+        update_cache: yes
+
+    - name: Ensure Nginx is running
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+```
+
+---
+
+## Usage
+
+From the control node, run:
+
+```bash
+ansible-playbook -i inventory nginx-playbook.yaml
+```
+
+Ansible will:
+1. Connect to the target server(s)
+2. Install Nginx if not already installed
+3. Start and enable the Nginx service
+
+---
+
+## Verification
+
+Check that Nginx is running on the target machine:
+
+```bash
 sudo systemctl status nginx
+```
 
-If successful, the Nginx service will be active and running.
+Expected output: `active (running)`
 
-This project demonstrates core Ansible concepts such as configuration
-management, SSH based automation, inventory management, and playbook
-execution. It shows how DevOps engineers can automate server
-configuration tasks across multiple machines efficiently.
+---
 
-Project structure:
+## Project Structure
 
-ansible-nginx-setup/ ├── inventory ├── nginx-playbook.yaml └── README.md
+```
+ansible-nginx-setup/
+├── inventory           # Target server IPs
+├── nginx-playbook.yaml # Ansible playbook
+└── README.md           # This file
+```
 
-Technologies used in this project include Ansible, Linux (Ubuntu), AWS
-EC2, SSH, and YAML.
+---
 
-Author: Prashant 
+## Tech Stack
+
+| Technology | Purpose |
+|------------|---------|
+| **Ansible** | Configuration management & automation |
+| **Ubuntu** | Linux OS for control & target |
+| **AWS EC2** | Cloud infrastructure |
+| **SSH** | Secure remote access |
+| **YAML** | Playbook definition |
+
+---
+
+**Author:** Prashant
 
